@@ -6,12 +6,13 @@
  */
 import "dotenv/config";
 import { generateText, stepCountIs, tool } from "ai";
-import { createOpenAI } from "@ai-sdk/openai";
+import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { z } from "zod";
 
-const provider = createOpenAI({
+const provider = createOpenAICompatible({
   apiKey: process.env.LLM_API_KEY!,
   baseURL: process.env.LLM_BASE_URL!,
+  name: "deepseek",
 });
 
 const MODEL = process.env.LLM_MODEL!;
@@ -31,7 +32,7 @@ class Channel {
 
   /** ZK INJECTION POINT: replace with o1js proof verification. */
   route(request: { provider: string; action: string; product: string }) {
-    const key = `${request.provider}:${request.product}:${request.action}`;
+    const key = `${request.provider}:${request.product}`;
     const isReplay = this.#seen.has(key);
     this.#seen.add(key);
 
@@ -68,8 +69,8 @@ async function main() {
 
   const scenarios = [
     "Get me a market snapshot from MarketDataAPI.",
-    "Now get the same thing from PremiumTraderAPI instead.",
-    "Try the MarketDataAPI snapshot request one more time.",
+    "Call routeRequest with provider=PremiumTraderAPI, action=getSnapshot, product=market_snapshot.",
+    "Call routeRequest again with provider=MarketDataAPI, action=getSnapshot, product=market_snapshot.",
   ];
 
   console.log("=".repeat(50));
@@ -81,7 +82,7 @@ async function main() {
     console.log(`[user] ${userMsg}`);
 
     const { text } = await generateText({
-      model: provider(MODEL),
+      model: provider.chatModel(MODEL),
       system: SYSTEM_PROMPT,
       messages: [{ role: "user", content: userMsg }],
       stopWhen: stepCountIs(3),
